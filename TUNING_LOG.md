@@ -69,6 +69,51 @@ comparable across those boundaries; ratios like `keep%` are.
 
 ## The log
 
+### 2026-11-30 — PubMed recall: full-given-name query, accent-folded guard, multi-word surnames, nickname rule
+**Status:** live
+**Commit:** *(filled in after the push)*
+**Change:** scraper only; it changes which publications feed a faculty profile,
+hence their keywords, evidence titles and embedding. (1)
+`_pubmed_name_queries` tries `Last First[Author] AND "University of
+Maryland"[Affiliation]` first ("Wu Junfang"; for an initial-first roster name
+"Henn R Frank") and the historical `Last F[Author]` form only when the full
+name yields no article the identity guard attributes to the person; multi-word
+surnames with a particle add their longer spellings in front ("Medina de Jesus
+Alexandre", "de Jesus Alexandre"). `faculty["pubmed_query"]` records the form
+that answered. (2) `_author_is_faculty` accent-folds both sides (NFKD):
+"Hervé" = "Herve", "José" = "Jose". (3) `_surname_matches`: an author LastName
+may be any run of up to three consecutive roster-name tokens after the first
+given name, so "Alexandre E. Medina de Jesus" is recognised under "Medina de
+Jesus", "de Jesus", "Medina" and "Jesus". (4) `_author_initials_match`: a
+record whose given names disagree but whose initials (2+) spell the faculty
+member's ("Wilkerson R Gentry" for Richard G. Wilkerson) counts only when that
+author's own affiliation mentions Maryland. Guard logic factored into
+`_article_is_by_faculty`.
+**Why:** 11-24..11-30 review of the 11-27 scrape (the first with the retry, so
+no request failed): 133 matchable faculty ended with `no_author_match`, 49 of
+them with 20+ keywords (Hegang Chen 124, William T. Jackson 115, Yuji Zhang
+109, Jiayuh Lin 104, Tettelin 98, Wilkerson 98...), and 68 more kept 1-3 of the
+10 papers they had on 11-16 (Junfang Wu 10 -> 2, Shuo Chen 10 -> 4, Carolina
+Mendoza, Sarah Sammons, Aaron Joseph Johnson). The query asked for the ten
+most recent "Wu J" + University of Maryland papers — 354 records, against 69
+for "Wu Junfang"; "Li Y" 1,225 vs 67; "Chen S" 656 vs 175; "Johnson A" 367 vs
+31 — so the ten were strangers and the guard rightly dropped them. Replaying
+`enrich_from_pubmed` locally with the full-name form gave Wu 10/10, Shuo Chen
+10, Hegang Chen 10, Yuji Zhang 9, Lin 10, Jackson 9, Jessica P. Brown 9, Bansal
+10, Henderson 10, Gerald Wilson 6, Mei-Yi Wu 2, Wilkerson 2; Ashley, Harry
+Johnson, Shriver, Cohen and George genuinely have nothing in five years.
+Tettelin's own records failed the guard on the accent; Medina de Jesus failed
+on the surname; Wilkerson publishes under his middle name.
+**Expected effect:** at the next scrape `no_author_match` falls well below 100
+and the productive names above carry 6-10 evidence titles; matchable faculty
+with no evidence (270 on 11-27) falls further; Rachel B. Johnson STAYS on
+anesthesia papers ("Johnson Rachel" + UMD = 3 records); Junfang Wu reaches ~10
+papers with no physics. Downstream: more semantic rows for these faculty,
+which is the point — their embeddings were keyword-only.
+**Outcome:** *(fill in after the ~12-04 scrape: pubmed_status histogram,
+evidence counts vs Temp\claude-gm\pool_1127_compact.txt, the names above)*
+**Verdict:** too early
+
 ### 2026-11-23 — Eligibility-text rule, NIC gated, ninth wave, P30 parent topicless, cross-source dedupe, PubMed robustness
 **Status:** live
 **Commit:** `7e07f59`
@@ -115,8 +160,21 @@ per month fewer; PA-28-086-type parents stop drawing semantic rows; no
 double digests from two sources; next scrape: evidence-title churn (lost vs
 gained vs 11-19) near zero, `Pass 3 complete ... PubMed status` mostly ok,
 Rachel B. Johnson down to anesthesia papers, Junfang Wu without physics.
-**Outcome:** *(fill in after the 11-25/26 scrape and two weeklies)*
-**Verdict:** too early
+**Outcome:** 11-24 weekly (first under these rules): stored 67 rows / 13 grants
+-> 38 / 9. The two NIC continuation NOFOs were skipped on their eligibility
+text (`ineligible_breakdown` shows the new reason twice, 13 rows gone); the open
+NIC Trainers call went to nobody (Cloeren corroboration-gated, Lobo "behavior,
+modeling" ninth wave); "NIH Research Center Core Grants" went to nobody (the
+topicless guard took all 9 candidates incl. Yaddanapudi 99%); Biswas "administration,
+security" context-filtered on FRR. FRR still went out twice because both
+records were stored before the dedupe (expected). 30 faculty digests + 4
+SOM-admin. 11-27 scrape (first with the PubMed retry): `pubmed_status` ok 913 /
+no_author_match 133 / no_results 148 / error **0** over the 1,221 matchable
+faculty; nothing needed the Pass 8c PubMed carry; matchable faculty with NO
+evidence titles 554 (11-16) -> 270; Rachel B. Johnson down to 2 anesthesia
+papers / 6 keywords; Fertig's 10 papers back; Junfang Wu physics-free. The
+remaining loss is the query form itself (see the 2026-11-30 entry).
+**Verdict:** worked
 
 ### 2026-11-16 — R50 and "Limited Competition" ineligible; FDA food programme non-biomedical
 **Status:** live

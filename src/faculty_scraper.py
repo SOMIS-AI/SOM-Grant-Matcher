@@ -28,6 +28,7 @@ import logging
 import os
 import re
 import time
+import unicodedata
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
@@ -108,9 +109,24 @@ def _pubmed_get(session: requests.Session, url: str, params: dict, timeout: int,
     raise last_err or RuntimeError(f"PubMed request failed: {url}")
 
 
+def _fold(s: str) -> str:
+    """Lower-case and strip diacritics: 'Hervé' -> 'herve', 'José' -> 'jose'.
+
+    2026-11-30: the identity guard tokenised on [a-z] only, so Hervé Tettelin's
+    own records ("Hervé") never matched the roster spelling ("Herve") and he
+    carried no publications at all."""
+    s = unicodedata.normalize("NFKD", s or "")
+    return "".join(ch for ch in s if not unicodedata.combining(ch)).lower()
+
+
+def _name_toks(x: str) -> list:
+    """Letter-only name tokens, accent-folded and lower-cased."""
+    return [t for t in re.split(r"[^a-z]+", _fold(x)) if t]
+
+
 def _has_full_given_name(fore: str) -> bool:
     """True when an author record carries a given NAME ("Rachel B"), not just initials ("RB")."""
-    return any(len(t) >= 3 for t in re.split(r"[^a-z]+", (fore or "").lower()) if t)
+    return any(len(t) >= 3 for t in _name_toks(fore))
 
 
 def _author_affiliated_with_maryland(author_tag) -> bool:
@@ -795,42 +811,119 @@ PUBMED_EFETCH  = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi"
 PUBMED_AFFIL   = "University of Maryland School of Medicine"
 
 
-def _pubmed_name_query(name: str) -> str:
-    """Convert 'John A. Smith, MD' → 'Smith J[Author] AND "University of Maryland"[Affiliation]'"""
-    # Strip credentials
-    clean = re.sub(r",\s*(MD|PhD|DO|DrPH|DPT|MPH|MS|DSc|DDS|DMD|MBBS|MBChB|MGC|MHS|Dpharm).*$", "", name).strip()
+_CREDENTIAL_RX = r",\s*(MD|PhD|DO|DrPH|DPT|MPH|MS|DSc|DDS|DMD|MBBS|MBChB|MGC|MHS|Dpharm).*$"
+_PUBMED_AFFIL = '"University of Maryland"[Affiliation]'
+# Surname particles: when one appears inside a roster name ("Alexandre E. Medina
+# de Jesus", "Joana Carneiro da Silva") the surname is multi-word and PubMed may
+# index it from the particle or from the word before it.
+_SURNAME_PARTICLES = {"de", "da", "del", "della", "di", "dos", "das", "du", "la", "le",
+                      "van", "von", "der", "den", "ter", "bin", "al", "el", "st"}
+
+
+def _pubmed_surname_candidates(parts: list) -> list:
+    """Surname spellings to query, most specific first: ['Medina de Jesus', 'de Jesus', 'Jesus']."""
+    cands = []
+    for i in range(1, len(parts) - 1):
+        if parts[i].lower().strip(".") in _SURNAME_PARTICLES:
+            if i >= 2:                       # the word before the particle is part of the surname
+                cands.append(" ".join(parts[i - 1:]))
+            cands.append(" ".join(parts[i:]))
+            break
+    cands.append(parts[-1])
+    return cands
+
+
+def _pubmed_name_queries(name: str) -> list:
+    """Author queries for one roster name, in the order to try them.
+
+    2026-11-30: production asked for the ten most recent "Wu J[Author] AND
+    University of Maryland" papers, which for a common surname are ten strangers
+    ("Wu J" + UMD = 354 records, "Wu Junfang" = 69), so the identity guard
+    rightly rejected them and 133 matchable faculty ended the 11-27 scrape
+    with no_author_match (Hegang Chen, William T. Jackson, Yuji Zhang, Jiayuh
+    Lin...) while 68 more kept 1-3 of their 10 papers (Junfang Wu, Shuo Chen).
+    The FULL given name is tried first ("Wu Junfang[Author]"; for an
+    initial-first roster name "Henn R Frank[Author]") and the historical
+    initial form ("Wu J[Author]") only when it returns nothing, so records that
+    carry initials alone still arrive. Multi-word surnames add their longer
+    spellings in front. Returns [] when the name cannot be queried."""
+    clean = re.sub(_CREDENTIAL_RX, "", name or "").strip()
     parts = clean.split()
     if len(parts) < 2:
-        return ""
-    last = parts[-1]
-    first_initial = parts[0][0]
-    return f'{last} {first_initial}[Author] AND "University of Maryland"[Affiliation]'
+        return []
+    queries = []
+    for cand in _pubmed_surname_candidates(parts):
+        given = parts[:len(parts) - len(cand.split())]
+        toks = _name_toks(" ".join(given))
+        if not toks:
+            continue
+        full = ""
+        if len(toks[0]) >= 3:
+            full = toks[0].capitalize()                                  # "Fertig Elana", "Wu Junfang"
+        elif len(toks) >= 2 and len(toks[1]) >= 3:
+            full = f"{toks[0].upper()} {toks[1].capitalize()}"           # "Henn R Frank", "Francis T Chase"
+        if full:
+            queries.append(f"{cand} {full}[Author] AND {_PUBMED_AFFIL}")
+        if cand == parts[-1]:                                            # historical form, plain surname only
+            queries.append(f"{cand} {toks[0][0].upper()}[Author] AND {_PUBMED_AFFIL}")
+    out = []
+    for q in queries:
+        if q not in out:
+            out.append(q)
+    return out
+
+
+def _pubmed_name_query(name: str) -> str:
+    """Historical single query: 'John A. Smith, MD' → 'Smith J[Author] AND "University of Maryland"[Affiliation]'"""
+    qs = _pubmed_name_queries(name)
+    return qs[-1] if qs else ""
+
+
+_CREDENTIAL_TOKENS = {"md", "phd", "do", "drph", "dpt", "mph", "ms", "msc", "dsc", "scd", "dds",
+                      "dmd", "mbbs", "mbchb", "mgc", "mhs", "pharmd", "dpharm", "mba", "mpp", "jd",
+                      "rn", "aprn", "facp", "facs", "facog", "frcs", "frcp", "bsc", "ba", "bs", "phd"}
+
+
+def _faculty_name_tokens(fac_name: str) -> list:
+    return [t for t in _name_toks(_strip_credentials(fac_name or "")) if t not in _CREDENTIAL_TOKENS]
+
+
+def _surname_matches(fac: list, author_last: str) -> bool:
+    """Does an author record's LastName fit the roster name tokens `fac`?
+
+    Exact last token, or the hyphen-joined last two ("Martino-Gomez" vs
+    "Martinogomez"), or — 2026-11-30 — any run of up to three consecutive
+    tokens after the first given name, so "Alexandre E. Medina de Jesus" is
+    found under "Medina de Jesus", "de Jesus", "Medina" and "Jesus"."""
+    a_last = "".join(_name_toks(author_last))
+    if not a_last:
+        return False
+    if a_last == fac[-1] or a_last == "".join(fac[-2:]):
+        return True
+    for i in range(1, len(fac)):
+        for j in range(i + 1, min(i + 4, len(fac) + 1)):
+            if "".join(fac[i:j]) == a_last:
+                return True
+    return False
 
 
 def _author_is_faculty(fac_name: str, author_last: str, author_fore: str) -> bool:
     """Does a publication author record belong to this faculty member?
 
-    Surname must match. When the record carries a full given name, one of the
-    faculty member's given names (any token of 3+ letters, so "T.Chase Francis"
-    matches "Chase" and "R. Frank Henn" matches "R Frank") must appear in it;
-    when the record has initials only, the first initial must match. Added
-    2026-11-16 after "Johnson R[Author] AND Maryland[Affiliation]" merged
-    several Johnsons into one Anesthesiology profile."""
-    _cred = {"md", "phd", "do", "drph", "dpt", "mph", "ms", "msc", "dsc", "scd", "dds",
-             "dmd", "mbbs", "mbchb", "mgc", "mhs", "pharmd", "dpharm", "mba", "mpp", "jd",
-             "rn", "aprn", "facp", "facs", "facog", "frcs", "frcp", "bsc", "ba", "bs", "phd"}
-    def toks(x):
-        return [t for t in re.split(r"[^a-z]+", (x or "").lower()) if t]
-    fac = [t for t in toks(_strip_credentials(fac_name or "")) if t not in _cred]
+    Surname must match (see _surname_matches). When the record carries a full
+    given name, one of the faculty member's given names (any token of 3+
+    letters, so "T.Chase Francis" matches "Chase" and "R. Frank Henn" matches
+    "R Frank") must appear in it; when the record has initials only, the first
+    initial must match. Added 2026-11-16 after "Johnson R[Author] AND
+    Maryland[Affiliation]" merged several Johnsons into one Anesthesiology
+    profile. Names are accent-folded since 2026-11-30 (Hervé = Herve)."""
+    fac = _faculty_name_tokens(fac_name)
     if len(fac) < 2:
         return False
-    fac_last, fac_given = fac[-1], [t for t in fac[:-1] if len(t) >= 3]
-    a_last = "".join(toks(author_last))
-    if not a_last or a_last != "".join(toks(fac_last)):
-        # tolerate "Martino-Gomez" vs "Martino Gomez" vs "Martinogomez"
-        if a_last.replace(" ", "") != "".join(fac[-2:]) and a_last != fac_last:
-            return False
-    fore = toks(author_fore)
+    if not _surname_matches(fac, author_last):
+        return False
+    fac_given = [t for t in fac[:-1] if len(t) >= 3]
+    fore = _name_toks(author_fore)
     full = [t for t in fore if len(t) >= 3]
     if full:
         if not fac_given:                       # faculty known by a 1-2 letter given name
@@ -841,10 +934,46 @@ def _author_is_faculty(fac_name: str, author_last: str, author_fore: str) -> boo
     return bool(initials) and initials[0] == fac[0][0]
 
 
+def _author_initials_match(fac_name: str, author_last: str, author_fore: str) -> bool:
+    """Nickname rule (2026-11-30): the given names disagree but the record's
+    initials spell the faculty member's. "Richard G. Wilkerson" publishes as
+    "Wilkerson R Gentry" (initials RG = RG). Needs at least two initials, and
+    the caller must ALSO confirm the author's own affiliation mentions Maryland
+    before trusting it — initials alone are how strangers get merged."""
+    fac = _faculty_name_tokens(fac_name)
+    if len(fac) < 3 or not _surname_matches(fac, author_last):
+        return False
+    fac_initials = "".join(t[0] for t in fac[:-1])
+    rec_initials = "".join(t[0] for t in _name_toks(author_fore))
+    return len(rec_initials) >= 2 and rec_initials == fac_initials
+
+
+def _article_is_by_faculty(fac_name: str, art) -> bool:
+    """Identity guard for one PubMed article (2026-11-16, extended 11-23 and 11-30).
+
+    Keep the article when one of its authors is this person by full given name;
+    an initials-only record ("Wu J") or a nickname record ("Wilkerson R Gentry")
+    counts only when that author's own affiliation mentions Maryland — without
+    it the record is a stranger sharing the initials (Junfang Wu was inheriting
+    CERN particle-physics papers from "Wu J")."""
+    for au in art.find_all("Author"):
+        last = au.find("LastName"); fore = au.find("ForeName") or au.find("Initials")
+        if not last:
+            continue
+        fore_txt = fore.get_text() if fore else ""
+        if _author_is_faculty(fac_name, last.get_text(), fore_txt):
+            if _has_full_given_name(fore_txt) or _author_affiliated_with_maryland(au):
+                return True
+            continue
+        if _author_initials_match(fac_name, last.get_text(), fore_txt) and _author_affiliated_with_maryland(au):
+            return True
+    return False
+
+
 def enrich_from_pubmed(session: requests.Session, faculty: dict) -> dict:
     """Query PubMed for recent publications and extract MeSH terms as keywords."""
-    query = _pubmed_name_query(faculty.get("name", ""))
-    if not query:
+    queries = _pubmed_name_queries(faculty.get("name", ""))
+    if not queries:
         faculty["pubmed_status"] = "no_query"
         return faculty
 
@@ -854,51 +983,45 @@ def enrich_from_pubmed(session: requests.Session, faculty: dict) -> dict:
     # (do not carry — this is how a polluted pre-guard bucket gets cleaned).
     faculty["pubmed_status"] = "error"
     try:
-        # Search for up to 10 recent papers
-        r = _pubmed_get(session, PUBMED_ESEARCH, {
-            "db": "pubmed", "term": query,
-            "retmax": 10, "sort": "date",
-            "retmode": "json", "datetype": "pdat",
-            "reldate": 1825,  # last 5 years
-        }, timeout=15)
-        ids = r.json().get("esearchresult", {}).get("idlist", [])
-        if not ids:
-            faculty["pubmed_status"] = "no_results"
-            return faculty
-
-        # Fetch records in XML to get MeSH terms
-        r2 = _pubmed_get(session, PUBMED_EFETCH, {
-            "db": "pubmed", "id": ",".join(ids),
-            "rettype": "xml", "retmode": "xml",
-        }, timeout=20)
-
-        soup = BeautifulSoup(r2.text, "xml")
+        kept, ids, found_any = [], [], 0
         mesh_terms = set()
         kw_terms = set()
+        # 2026-11-30: try the query forms in order (full given name first, the
+        # historical "Last F" form last) and stop at the first one that yields
+        # an article the identity guard attributes to this person.
+        for n, query in enumerate(queries):
+            if n:
+                time.sleep(PUBMED_SLEEP)
+            # Search for up to 10 recent papers
+            r = _pubmed_get(session, PUBMED_ESEARCH, {
+                "db": "pubmed", "term": query,
+                "retmax": 10, "sort": "date",
+                "retmode": "json", "datetype": "pdat",
+                "reldate": 1825,  # last 5 years
+            }, timeout=15)
+            ids = r.json().get("esearchresult", {}).get("idlist", [])
+            if not ids:
+                continue
+            found_any += len(ids)
 
-        # Identity guard (2026-11-16): the esearch query is "Last F[Author] AND
-        # Maryland[Affiliation]", which merges every "Johnson R" on any UM
-        # campus into one profile. Keep an article only when one of its authors
-        # is this person by full given name (or by initial when the record has
-        # no full name).
-        # 2026-11-23: an initials-only record ("Wu J") can only be tied to this
-        # person through its own affiliation — without "Maryland" there it is
-        # a stranger sharing the initial (Junfang Wu was inheriting CERN
-        # particle-physics papers from "Wu J").
-        articles = soup.find_all("PubmedArticle") or [soup]
-        kept = []
-        for art in articles:
-            for au in art.find_all("Author"):
-                last = au.find("LastName"); fore = au.find("ForeName") or au.find("Initials")
-                fore_txt = fore.get_text() if fore else ""
-                if not (last and _author_is_faculty(faculty.get("name", ""), last.get_text(), fore_txt)):
-                    continue
-                if not _has_full_given_name(fore_txt) and not _author_affiliated_with_maryland(au):
-                    continue
-                kept.append(art)
+            # Fetch records in XML to get MeSH terms
+            r2 = _pubmed_get(session, PUBMED_EFETCH, {
+                "db": "pubmed", "id": ",".join(ids),
+                "rettype": "xml", "retmode": "xml",
+            }, timeout=20)
+            soup = BeautifulSoup(r2.text, "xml")
+            articles = soup.find_all("PubmedArticle") or [soup]
+            kept = [art for art in articles if _article_is_by_faculty(faculty.get("name", ""), art)]
+            if kept:
+                faculty["pubmed_query"] = query.split("[Author]")[0]
                 break
+            logger.debug(f"  PubMed: {faculty.get('name')}: {len(articles)} article(s) for '{query}', none by this author")
+
+        if not found_any:
+            faculty["pubmed_status"] = "no_results"
+            return faculty
         if not kept:
-            logger.debug(f"  PubMed: {faculty.get('name')}: {len(articles)} article(s) found, none by this author — skipped")
+            logger.debug(f"  PubMed: {faculty.get('name')}: {found_any} article(s) found, none by this author — skipped")
             faculty["pubmed_status"] = "no_author_match"
             return faculty
         ids = ids[:len(kept)]
