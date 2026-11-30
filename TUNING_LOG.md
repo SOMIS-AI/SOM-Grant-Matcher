@@ -69,6 +69,52 @@ comparable across those boundaries; ratios like `keep%` are.
 
 ## The log
 
+### 2026-11-30 — Grants.gov forecasts get their text; programs for emerging research institutions skipped; 15 verdicts imported
+**Status:** live
+**Commit:** `PENDING`
+**Change:** (1) `grants_poller.enrich_grants_with_details` reads `data.forecast` when
+`data.synopsis` is absent: forecastDesc becomes the synopsis / searchable_text,
+estApplicationResponseDate the close date, applicantEligibilityDesc the eligibility
+text, estSynopsisPostingDate `forecast_nofo_date`, estimatedFunding `estimated_funding`;
+`grant["forecast"]` is set from search2's docType at ingest and confirmed by the lookup,
+persisted in the stored rows, and the digest (HTML badge + "NOFO expected … · est.
+close …", text "Status: FORECAST …") and the workbook ("Status:" row) say so.
+(2) New `matching.ineligible_synopsis_patterns`, run by `_is_institutionally_eligible`
+against the description at both call sites (daily match and weekly re-filter):
+`(?:supports?|funds?|funding for|awards? to|for) emerging research institutions?`.
+(3) Feedback store 58 -> 73 (export Form-30November2026.csv rows 60-74; 68 applied:
+23 good / 43 not relevant / 2 opt-outs). Sandra Quezada's comment added three Eval App
+keywords (nutrition education, medical Spanish education, intestinal ultrasound).
+**Why:** The 30-Nov export carried 15 self verdicts, 10 of them on two NHGRI calls:
+RFA-HG-28-007 "Broadening Opportunities for Computational Genomics and Data Science
+Education (UE5)" (4 not relevant, 0 good; Pollin: the program is for institutions below
+a funding threshold) and RFA-HG-28-008 "Educational Hub … (U24)" (3 good — Schriml x2,
+C. Adebamowo — vs 4 not relevant). Both are Grants.gov FORECASTS. The detail lookup only
+ever read `data.synopsis`, which a forecast does not have, so every forecast since the
+first commit was matched on its TITLE ALONE with no deadline ("Close Date: N/A") and no
+eligibility text: 40 and 33 faculty matched the two titles on the word "genomics". In
+November 8 of the 22 grants that produced matches were forecasts, but they produced 119
+of the 237 match rows (HG-28-007 37, HG-28-008 33, RFA-DA-28-009 17, the NAMs call 10,
+Core Grants 7, FDA rapid-response 9 — the last three already carry self-rejections).
+The forecast text itself says the UE5 "supports emerging research institutions (ERIs) —
+institutions with less than $50M in Federal research expenditures per 42 USC 18901";
+UMB is far above the line. The Hub text only says it serves students and faculty AT
+ERIs, and UMB bioinformatics faculty rated it good twice, so the pattern is verb-anchored
+to applicants and leaves the Hub alone (verified on both texts in the tests).
+**Expected effect:** forecasts match on their real description (fewer title-only
+fan-outs; the 30-40-row education forecasts should not recur), show a deadline and a
+FORECAST label with the expected NOFO date, and the eligibility rules can act on them;
+`skipped` gains an "emerging research institutions" reason on ERI-only programs. The 15
+new verdicts suppress those (person, grant) pairs and halve the matched keywords for
+those faculty. Threshold tallies after import: keyword 10 good / 23 not relevant,
+semantic 6 / 14, both 7 / 6; below 55% it is 3 good / 15 not relevant (keyword rows
+below 55%: 0 / 7). No floor change — hold until the forecast fix has reshaped the
+distribution (Scott's per-match-type rule, 09-23).
+**Outcome:** *(fill in after a few December runs: forecast grants should show a synopsis,
+a close date and the FORECAST label in the digest and workbook; look for "emerging
+research institutions" under skipped ineligible; compare rows-per-forecast with Nov)*
+**Verdict:** too early
+
 ### 2026-11-30 — PubMed recall: full-given-name query, accent-folded guard, multi-word surnames, nickname rule
 **Status:** live
 **Commit:** `5f9c1ea`

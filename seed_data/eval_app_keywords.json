@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-11-16T18:00:00+00:00",
+  "updated_at": "2026-11-30T19:30:00+00:00",
   "sources": [
     {
       "filename": "Faculty Research Keywords-15June2026.xlsx",
@@ -549,10 +549,13 @@
         "health disparity",
         "workforce development",
         "gastroenterology",
-        "career advancement"
+        "career advancement",
+        "nutrition education",
+        "medical Spanish education",
+        "intestinal ultrasound"
       ],
-      "source_file": "Faculty Research Keywords-23Sept2026.xlsx",
-      "updated_at": "2026-09-23T19:29:00+00:00"
+      "source_file": "Faculty Research Keywords-23Sept2026.xlsx + Feedback form row 65 (2026-11-17): 'nutrition education, Medical Spanish education, or devices for the treatment of inflammatory bowel disease such as intestinal ultrasound'",
+      "updated_at": "2026-11-30T19:30:00+00:00"
     },
     "sgottlie@som.umaryland.edu": {
       "name": "Stephen Gottlieb",

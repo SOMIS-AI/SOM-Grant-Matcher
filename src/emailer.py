@@ -537,6 +537,16 @@ def _grant_cards_html(sorted_results: list, run_date: str = "",
         meta_html = " &nbsp;&middot;&nbsp; ".join(esc(p) for p in meta_parts)
 
         deadline_cell = deadline_html if deadline_html else esc(grant.get("close_date", "") or "—")
+        if grant.get("forecast"):
+            # Grants.gov FORECAST (2026-11-30): nothing can be filed yet; the
+            # date is the agency's estimate and the NOFO is still to come.
+            nofo = grant.get("forecast_nofo_date") or ""
+            badge = ('<span style="background:#f39c12;color:#1a2e45;font-size:11px;font-weight:700;'
+                     'padding:1px 6px;border-radius:3px;">FORECAST</span>')
+            meta_html = badge + (" &nbsp;&middot;&nbsp; " + meta_html if meta_html else "")
+            est = esc(grant.get("close_date", "") or "TBD")
+            deadline_cell = (f'<span style="color:#f6d365;font-size:12px;">NOFO expected {esc(nofo)} &middot; est. close {est}</span>'
+                             if nofo else f'<span style="color:#f6d365;font-size:12px;">est. close {est}</span>')
 
         faculty_rows_html = ""
         for m in matches:
@@ -787,6 +797,9 @@ def build_text_body(matched_results: list, run_date: str, dashboard_url: str = "
         lines.append(f"  Link:    {grant.get('link','N/A')}")
         if grant.get("agency"):
             lines.append(f"  Agency:  {grant['agency']}")
+        if grant.get("forecast"):
+            nofo = grant.get("forecast_nofo_date") or "TBD"
+            lines.append(f"  Status:  FORECAST - NOFO expected {nofo}; the close date below is the agency's estimate")
         if grant.get("close_date"):
             lines.append(f"  Closes:  {grant['close_date']}")
         if grant.get("award_ceiling"):

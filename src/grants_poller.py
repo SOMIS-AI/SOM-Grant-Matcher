@@ -136,11 +136,33 @@ def enrich_grants_with_details(grants, timeout=GRANTS_DETAIL_TIMEOUT,
             body = resp.json()
             if body.get("errorcode", -1) != 0:
                 raise ValueError(f"errorcode={body.get('errorcode')}")
-            syn = (body.get("data") or {}).get("synopsis") or {}
+            data = body.get("data") or {}
+            syn = data.get("synopsis") or {}
+            fc = data.get("forecast") or {}
         except (requests.RequestException, json.JSONDecodeError, ValueError, TypeError) as e:
             logger.debug(f"Detail lookup failed for {opp_id}: {e}")
             failed += 1
             continue
+
+        # FORECASTS (2026-11-30). Grants.gov keeps a forecast's text in
+        # data.forecast, not data.synopsis, so until now every forecast reached
+        # the matcher with an empty synopsis, no deadline and no eligibility
+        # text and was matched on its TITLE ALONE (Nov 2026: 8 of 22 matched
+        # grants were forecasts but they produced 119 of 237 rows - two NHGRI
+        # education forecasts fanned out to 40 and 33 faculty on "genomics").
+        # Map the forecast fields onto the synopsis names the code below reads
+        # and mark the grant so the digest can say it is a forecast.
+        if not syn and fc:
+            syn = dict(fc)
+            syn.setdefault("synopsisDesc", fc.get("forecastDesc"))
+            syn.setdefault("responseDate", fc.get("estApplicationResponseDate"))
+            grant["forecast"] = True
+            grant["forecast_nofo_date"] = _normalize_detail_date(fc.get("estSynopsisPostingDate"))
+            est = _clean_money(fc.get("estimatedFunding"))
+            if est:
+                grant["estimated_funding"] = est
+        elif syn:
+            grant["forecast"] = False
 
         synopsis = _strip_html(syn.get("synopsisDesc"))
         if synopsis:
@@ -366,7 +388,10 @@ def fetch_new_grants(config: dict, seen_ids: set = None, save: bool = True) -> l
             "open_date": opp.get("openDate") or "",
             "award_ceiling": opp.get("awardCeiling") or "",
             "link": GRANT_DETAIL_URL.format(opp_id=opp_id),
-            "searchable_text": f"{title} {synopsis}".lower()
+            "searchable_text": f"{title} {synopsis}".lower(),
+            # search2's docType is "forecast" or "synopsis"; the detail lookup
+            # below confirms it and fills the forecast's text (2026-11-30).
+            "forecast": str(opp.get("docType") or "").lower() == "forecast",
         }
 
         new_grants.append(grant)

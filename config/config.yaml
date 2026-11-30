@@ -919,6 +919,20 @@ matching:
     - pattern: 'eligib\w* (?:is |are )?(?:limited|restricted) to the (?:current|existing|prior|incumbent) (?:award(?:ee)?|grant(?:ee)?|recipient)'
       reason:  'institutional: restricted to the existing awardee'
 
+  # 2026-11-30: patterns run against the posting's DESCRIPTION (synopsis /
+  # forecast text). Two NHGRI forecasts (RFA-HG-28-007 UE5, RFA-HG-28-008 U24)
+  # said the program "supports emerging research institutions (ERIs) -
+  # institutions with less than $50M in Federal research expenditures per
+  # 42 USC 18901"; neither title nor eligibility list said so and the UE5
+  # reached 37 faculty (4 self-rejections, 0 goods). The verb-anchored form
+  # fires when ERIs are the applicants ("supports/funds/for emerging research
+  # institutions") and NOT when they are the beneficiaries of a national hub
+  # ("students and faculty AT emerging research institutions"), which UMB
+  # bioinformatics faculty rated a good match twice.
+  ineligible_synopsis_patterns:
+    - pattern: '(?:supports?|funds?|funding for|awards? to|for) emerging research institutions?\b'
+      reason:  'institutional: program for emerging research institutions (<$50M federal research expenditures, 42 USC 18901) - UMB is far above the line'
+
   ineligible_grant_patterns:
     # Institutional restrictions
     - pattern: '\bresource[- ]?limited\b'

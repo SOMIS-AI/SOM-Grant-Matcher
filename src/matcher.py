@@ -798,8 +798,17 @@ def _compile_ineligible_patterns(raw_list):
 
 
 def _is_institutionally_eligible(title: str, compiled_patterns,
-                                 eligibility_text: str = "", text_patterns=None) -> tuple[bool, str]:
+                                 eligibility_text: str = "", text_patterns=None,
+                                 synopsis_text: str = "", synopsis_patterns=None) -> tuple[bool, str]:
     """Return (eligible, reason). reason is empty when eligible.
+
+    `synopsis_patterns` (2026-11-30) run against the posting's description -
+    grant["synopsis"]. Two NHGRI forecasts said in their description that the
+    program "supports emerging research institutions (ERIs) - institutions with
+    less than $50M in Federal research expenditures per 42 USC 18901"; neither
+    the title nor Grants.gov's generic eligibility list gave it away and the UE5
+    reached 37 faculty (4 self-rejections, 0 goods). Patterns live in
+    matching.ineligible_synopsis_patterns.
 
     `compiled_patterns` run against the TITLE. `text_patterns` (2026-11-23) run
     against the posting's own eligibility statement — grant["eligibility_desc"],
@@ -816,6 +825,10 @@ def _is_institutionally_eligible(title: str, compiled_patterns,
     if text_patterns and eligibility_text:
         for rx, reason in text_patterns:
             if rx.search(eligibility_text):
+                return False, reason
+    if synopsis_patterns and synopsis_text:
+        for rx, reason in synopsis_patterns:
+            if rx.search(synopsis_text):
                 return False, reason
     return True, ""
 
@@ -1586,6 +1599,9 @@ def find_matches(grants, faculty, config=None, persist=True):
     ineligible_text_patterns = _compile_ineligible_patterns(
         matching_cfg.get("ineligible_eligibility_text_patterns", [])
     )
+    ineligible_synopsis_patterns = _compile_ineligible_patterns(
+        matching_cfg.get("ineligible_synopsis_patterns", [])
+    )
 
     for grant in grants:
         # ── Biomedical relevance pre-filter ──────────────────────────────────
@@ -1613,7 +1629,8 @@ def find_matches(grants, faculty, config=None, persist=True):
         # NCORP Community Sites, trainee/dissertation/F-series fellowships, etc.).
         eligible, reason = _is_institutionally_eligible(
             grant.get("title", ""), ineligible_patterns,
-            grant.get("eligibility_desc") or "", ineligible_text_patterns)
+            grant.get("eligibility_desc") or "", ineligible_text_patterns,
+            grant.get("synopsis") or "", ineligible_synopsis_patterns)
         if not eligible:
             logger.info(
                 f"  SKIPPED (UMB ineligible: {reason}): '{grant['title'][:60]}'"
@@ -2271,6 +2288,8 @@ def load_recent_matched_results(days: int) -> list:
                 "open_date":     e.get("grant_open_date", ""),
                 "award_ceiling": e.get("grant_award_ceiling", ""),
                 "synopsis":      e.get("grant_synopsis", ""),
+                "forecast":      bool(e.get("grant_forecast")),
+                "forecast_nofo_date": e.get("grant_forecast_nofo_date", ""),
             }
             matches_by_grant[gid] = {}
 
@@ -2359,6 +2378,7 @@ def refilter_stored_results(results: list, config: dict = None) -> tuple[list, d
     matching_cfg = (config or {}).get("matching", {})
     ineligible_rx = _compile_ineligible_patterns(matching_cfg.get("ineligible_grant_patterns", []))
     ineligible_text_rx = _compile_ineligible_patterns(matching_cfg.get("ineligible_eligibility_text_patterns", []))
+    ineligible_syn_rx = _compile_ineligible_patterns(matching_cfg.get("ineligible_synopsis_patterns", []))
     corroboration = [str(a).lower().strip()
                      for a in (matching_cfg.get("corroboration_required_agencies") or [])
                      if str(a).strip()]
@@ -2388,7 +2408,8 @@ def refilter_stored_results(results: list, config: dict = None) -> tuple[list, d
             grants_dropped.append(f"{title[:70]} ({why})")
             continue
         eligible, why = _is_institutionally_eligible(title, ineligible_rx,
-                                                     grant.get("eligibility_desc") or "", ineligible_text_rx)
+                                                     grant.get("eligibility_desc") or "", ineligible_text_rx,
+                                                     grant.get("synopsis") or "", ineligible_syn_rx)
         if not eligible:
             dropped["ineligible_grant"] += len(r.get("matches", []))
             grants_dropped.append(f"{title[:70]} (ineligible: {why})")
@@ -2665,6 +2686,8 @@ def _save_match_results(results, total_grants_checked, semantic_used=False, conf
                 "grant_open_date":     grant.get("open_date", ""),
                 "grant_award_ceiling": grant.get("award_ceiling", ""),
                 "grant_synopsis":      grant.get("synopsis", "")[:500],
+                "grant_forecast":      bool(grant.get("forecast")),
+                "grant_forecast_nofo_date": grant.get("forecast_nofo_date", ""),
                 "faculty_name":        m.faculty_name,
                 "faculty_department":  m.faculty_department,
                 "faculty_email":       m.faculty_email,

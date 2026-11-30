@@ -166,6 +166,9 @@ def build_workbook_bytes(matched_results: list, run_date: str, label: str = "Dai
             ("Open Date:",     grant.get("open_date", "") or "N/A"),
             ("Close Date:",    grant.get("close_date", "") or "N/A"),
         ]
+        if grant.get("forecast"):
+            nofo = grant.get("forecast_nofo_date") or "TBD"
+            meta.insert(2, ("Status:", f"FORECAST - NOFO expected {nofo}; close date is Grants.gov's estimate"))
         rownum = 2
         for lbl, val in meta:
             ws.cell(row=rownum, column=1, value=lbl).font = label_font
