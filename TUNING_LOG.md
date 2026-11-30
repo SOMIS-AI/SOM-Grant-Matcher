@@ -71,7 +71,7 @@ comparable across those boundaries; ratios like `keep%` are.
 
 ### 2026-11-30 — PubMed recall: full-given-name query, accent-folded guard, multi-word surnames, nickname rule
 **Status:** live
-**Commit:** *(filled in after the push)*
+**Commit:** `5f9c1ea`
 **Change:** scraper only; it changes which publications feed a faculty profile,
 hence their keywords, evidence titles and embedding. (1)
 `_pubmed_name_queries` tries `Last First[Author] AND "University of
