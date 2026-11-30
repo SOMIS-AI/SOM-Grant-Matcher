@@ -71,7 +71,7 @@ comparable across those boundaries; ratios like `keep%` are.
 
 ### 2026-11-30 — Grants.gov forecasts get their text; programs for emerging research institutions skipped; 15 verdicts imported
 **Status:** live
-**Commit:** `PENDING`
+**Commit:** `9f21f65`
 **Change:** (1) `grants_poller.enrich_grants_with_details` reads `data.forecast` when
 `data.synopsis` is absent: forecastDesc becomes the synopsis / searchable_text,
 estApplicationResponseDate the close date, applicantEligibilityDesc the eligibility
