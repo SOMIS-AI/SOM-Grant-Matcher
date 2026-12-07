@@ -332,6 +332,13 @@ matching:
     enabled: true
     demote_multiplier: 0.4
     topicless_grant_patterns:
+      # 2026-12-07: animal-model / research-resource centers (U42, "... Resource
+      # and Research Center") are infrastructure renewals with no topic a
+      # faculty member's terms can fit; the Swine U42 reached 12 faculty on
+      # 12-04 of whom only the xenotransplant surgeon with "swine" in his own
+      # keywords belonged — keyword rows like his still pass.
+      - '\bU42\b'
+      - 'resource and research cent'
       - '\bG13\b'
       - 'scholarly works'
       - '\b[RU]13\b'                      # conference / scientific meeting grants
@@ -743,6 +750,30 @@ matching:
     - "security"
     - "behavior"
     - "modeling"
+    # Tenth wave (2026-12-07). Description-based matching of the 12-04 grants
+    # (first full week after Grants.gov forecasts got their text) surfaced
+    # procedure words that describe HOW a call works, not WHAT it studies.
+    # Replayed over the 895 keyword/both rows delivered since October: ~20 rows
+    # go, all junk (Strickland/Venniro "decision making, translation" on the
+    # CPTAC centers, Toapanta x3 "therapeutic agents", Schmitz "phase 1, safety",
+    # Dooley "biologics", Yun Li/Hangnoh Lee "aging, long-term", Harrison/
+    # Shorofsky "consensus", Rus "potential therapeutic", Bhat "in vitro").
+    # "biomarkers" was considered and left OUT: it would also remove Owonikoko
+    # (79, CPTAC), Min Yu and Meeks, who plausibly belong.
+    - "decision making"
+    - "decision-making"
+    - "clinical decision-making"
+    - "clinical decision"
+    - "diagnosis"
+    - "consensus"
+    - "clinical relevance"
+    - "therapeutic agents"
+    - "potential therapeutic"
+    - "biologics"
+    - "in vitro"
+    - "long-term"
+    - "phase 1"
+    - "drug development"
 
   # ── Research track-record signal (Theme 2, 2026-06-23) ────────────────────
   # Weight a match by the faculty member's external publication/grant footprint,

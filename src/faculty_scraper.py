@@ -821,13 +821,20 @@ _SURNAME_PARTICLES = {"de", "da", "del", "della", "di", "dos", "das", "du", "la"
 
 
 def _pubmed_surname_candidates(parts: list) -> list:
-    """Surname spellings to query, most specific first: ['Medina de Jesus', 'de Jesus', 'Jesus']."""
+    """Surname spellings to query, most specific first:
+    ['Medina de Jesus', 'de Jesus', 'Medina', 'Jesus'].
+
+    2026-12-07: the FIRST word of a particle surname is a candidate of its own —
+    PubMed indexes Alexandre E. Medina de Jesus as "Medina AE", so the 11-30
+    list without it left him no_author_match through the 12-01 scrape."""
     cands = []
     for i in range(1, len(parts) - 1):
         if parts[i].lower().strip(".") in _SURNAME_PARTICLES:
             if i >= 2:                       # the word before the particle is part of the surname
                 cands.append(" ".join(parts[i - 1:]))
             cands.append(" ".join(parts[i:]))
+            if i >= 2 and len(parts[i - 1].strip(".")) >= 2:
+                cands.append(parts[i - 1])   # "Medina" on its own (not a bare initial)
             break
     cands.append(parts[-1])
     return cands

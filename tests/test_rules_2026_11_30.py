@@ -36,6 +36,7 @@ def test_query_forms_for_multi_word_surnames():
     qs = fs._pubmed_name_queries("Alexandre E. Medina de Jesus")
     assert qs == ["Medina de Jesus Alexandre[Author]" + AFF,
                   "de Jesus Alexandre[Author]" + AFF,
+                  "Medina Alexandre[Author]" + AFF,       # 2026-12-07: PubMed indexes him as "Medina AE"
                   "Jesus Alexandre[Author]" + AFF,
                   "Jesus A[Author]" + AFF]
     assert fs._pubmed_name_queries("Joana Carneiro da Silva")[0] == "Carneiro da Silva Joana[Author]" + AFF

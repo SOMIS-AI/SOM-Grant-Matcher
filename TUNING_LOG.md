@@ -69,6 +69,38 @@ comparable across those boundaries; ratios like `keep%` are.
 
 ## The log
 
+### 2026-12-07 — Tenth context wave, U42 / resource-center demotion, first-word surname query
+**Status:** live
+**Commit:** `PENDING`
+**Change:** (1) 14 terms added to `matching.context_dependent_terms`: decision making,
+decision-making, clinical decision-making, clinical decision, diagnosis, consensus, clinical
+relevance, therapeutic agents, potential therapeutic, biologics, in vitro, long-term, phase 1,
+drug development (190 -> 204 entries). (2) `semantic_generic_guard.topicless_grant_patterns` gains
+`\bU42\b` and `resource and research cent`. (3) `faculty_scraper._pubmed_surname_candidates`
+adds the first word of a particle surname ("Medina") as its own query candidate, tried after
+the multi-word forms and before the bare last word.
+**Why:** First full week with Grants.gov forecasts matched on their description (12-04: 20
+new grants, 12 matched, 187 rows in one daily). Description matching surfaced procedure words
+as keyword rows: Strickland and Venniro on the CPTAC Translational Centers via "decision
+making, translation", Toapanta three times via "therapeutic agents", Schmitz via "phase 1,
+safety", Dooley via "biologics", Yun Li and Hangnoh Lee via "aging, long-term", Harrison and
+Shorofsky on ClinGen via "consensus". Replayed over the 895 keyword/both rows delivered since
+October the 14 terms remove ~20 rows, all junk; "biomarkers" was left out because it would
+also remove Owonikoko (79%, CPTAC), Min Yu and Meeks. The National Swine Resource and
+Research Center (U42) reached 12 faculty of whom only Avneesh Singh ("swine" in his own
+keywords) belongs; the other 10 are semantic-only rows at 51-65%. Medina de Jesus stayed
+no_author_match through the 12-01 scrape because PubMed indexes him as "Medina AE" and the
+candidates were "Medina de Jesus", "de Jesus", "Jesus".
+**Expected effect:** keyword rows made only of procedure words stop reaching faculty (the
+rule drops a row only when ALL its matched keywords are context terms, so "drug development,
+medication" and "biomarkers, translation" still pass); semantic-only rows on U42 and
+resource-center renewals are demoted x0.4 and fall under the floor, keyword rows untouched;
+Medina de Jesus gets his papers at the next scrape (~12-09).
+**Outcome:** *(fill in after the 12-09 scrape and a week of dailies: Medina de Jesus
+pubmed_status ok with evidence; context_filtered counts on the next broad NIH day; any
+U42 / resource-center posting should show only keyword rows)*
+**Verdict:** too early
+
 ### 2026-11-30 — Grants.gov forecasts get their text; programs for emerging research institutions skipped; 15 verdicts imported
 **Status:** live
 **Commit:** `9f21f65`
@@ -110,10 +142,20 @@ those faculty. Threshold tallies after import: keyword 10 good / 23 not relevant
 semantic 6 / 14, both 7 / 6; below 55% it is 3 good / 15 not relevant (keyword rows
 below 55%: 0 / 7). No floor change — hold until the forecast fix has reshaped the
 distribution (Scott's per-match-type rule, 09-23).
-**Outcome:** *(fill in after a few December runs: forecast grants should show a synopsis,
-a close date and the FORECAST label in the digest and workbook; look for "emerging
-research institutions" under skipped ineligible; compare rows-per-forecast with Nov)*
-**Verdict:** too early
+**Outcome:** First week (12-01..12-07). Three of the 12 grants matched on 12-04 were
+forecasts — CPTAC Translational Centers RFA-CA-28-009, CPTAC Characterization and Data
+Analysis Centers RFA-CA-28-010, Seamless Early-Stage Alzheimer's PAR-28-078 — and all three
+reached faculty with a description-based match, a close date (06/01/2027, 06/01/2027,
+07/10/2027) and the FORECAST row naming the expected NOFO (03/01/2027, 03/01/2027,
+05/10/2027); no more "Close Date: N/A". No posting carried the emerging-research-institution
+wording this week, so that rule has not fired yet. The 12-01 weekly re-match had nothing
+to re-match (no daily rows in the window; the Hub rows from 11-17 had aged out) and no
+weekly was sent. Volume: the two CPTAC forecasts still fanned out to 40 (capped from 62)
+and 35 rows because the description is broad cancer/genomics/proteomics text — and
+description matching surfaced a new class of generic keyword rows ("clinical
+decision-making", "decision making", "biomarkers", "therapeutic agents", "in vitro",
+"long-term", "phase 1"), see the wave-10 candidates in the 2026-12-07 review.
+**Verdict:** worked (mechanics); too early on volume
 
 ### 2026-11-30 — PubMed recall: full-given-name query, accent-folded guard, multi-word surnames, nickname rule
 **Status:** live
@@ -156,9 +198,22 @@ with no evidence (270 on 11-27) falls further; Rachel B. Johnson STAYS on
 anesthesia papers ("Johnson Rachel" + UMD = 3 records); Junfang Wu reaches ~10
 papers with no physics. Downstream: more semantic rows for these faculty,
 which is the point — their embeddings were keyword-only.
-**Outcome:** *(fill in after the ~12-04 scrape: pubmed_status histogram,
-evidence counts vs Temp\claude-gm\pool_1127_compact.txt, the names above)*
-**Verdict:** too early
+**Outcome:** Forced scrape 12-01 (11:00 -> 15:39 UTC, 4.6 h against 3.5 h with one
+query form). pubmed_status on the 1,358 active profiles: ok 1,024 / no_author_match 103 /
+no_results 187 / error 2 / none 42 (the roster gained 76 newcomers, mostly without
+keywords, which is where the extra no_results come from). Of the 133 no_author_match
+profiles on 11-27, 52 are now ok and 81 unchanged, none fell to no_results; 1 of the 148
+no_results recovered; the only regression is Katherine Prybys (ok with 1 paper -> no_results,
+probably aged out of the 5-year window) plus 2 errors (Lasio, Parker) whose bucket the
+carry-forward kept. Named cases: Hegang Chen 0 -> 10 papers, Yuji Zhang 9, Jiayuh Lin 10,
+William T. Jackson 9, Tettelin 9, Nevil Singh 8, Wilkerson 2 (nickname rule), Junfang Wu
+10 papers / 60 PubMed keywords (was 2). Rachel B. Johnson has 3 papers of which 2 belong to
+a College Park Rachel Johnson (soil biodiversity, sperm motility): the same-full-name
+collision noted at build time, accepted because "University of Maryland" covers College
+Park. Medina de Jesus is still no_author_match: the surname candidates are "Medina de
+Jesus", "de Jesus" and "Jesus" but his papers are indexed as "Medina AE" — the first word
+of a particle surname should be a candidate too.
+**Verdict:** worked
 
 ### 2026-11-23 — Eligibility-text rule, NIC gated, ninth wave, P30 parent topicless, cross-source dedupe, PubMed robustness
 **Status:** live
