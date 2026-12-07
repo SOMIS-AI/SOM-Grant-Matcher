@@ -71,7 +71,7 @@ comparable across those boundaries; ratios like `keep%` are.
 
 ### 2026-12-07 — Tenth context wave, U42 / resource-center demotion, first-word surname query
 **Status:** live
-**Commit:** `PENDING`
+**Commit:** `cbc0397`
 **Change:** (1) 14 terms added to `matching.context_dependent_terms`: decision making,
 decision-making, clinical decision-making, clinical decision, diagnosis, consensus, clinical
 relevance, therapeutic agents, potential therapeutic, biologics, in vitro, long-term, phase 1,
