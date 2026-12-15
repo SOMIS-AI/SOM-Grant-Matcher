@@ -339,6 +339,11 @@ matching:
       # keywords belonged — keyword rows like his still pass.
       - '\bU42\b'
       - 'resource and research cent'
+      # 2026-12-14: the Network of the National Library of Medicine postings
+      # (Regional Medical Libraries UG4, Coordinating Center, Training Center)
+      # fund LIBRARY outreach and training networks; the three reached 7
+      # faculty on 12-12, none on a topic. Keyword rows still pass.
+      - 'network of the national library of medicine'
       - '\bG13\b'
       - 'scholarly works'
       - '\b[RU]13\b'                      # conference / scientific meeting grants
@@ -774,6 +779,39 @@ matching:
     - "long-term"
     - "phase 1"
     - "drug development"
+    # Eleventh wave (2026-12-14), from the 12-08..12-12 dailies. Three families:
+    # spelling variants of a term that is already listed ("Artificial
+    # Intelligence (AI)" and the fragment "application of artificial" let
+    # Vesselinov, Doo and Mendoza 91% through on the Healthy Aging consortium
+    # although "artificial intelligence" alone is filtered); an AGENCY NAME used
+    # as a keyword (Doo 99%, A. Singh 99%, Travassos 85% on Tobacco Regulatory
+    # Science via "food and drug administration"); and programme-description
+    # words (the three Network of the National Library of Medicine postings
+    # reached faculty on "awareness, opportunities" and "evaluate, serve").
+    # Replayed over the 854 keyword/both rows delivered since October: ~27 rows
+    # go, none of them a fit. Left OUT on purpose: "biomarkers" (still removes
+    # Owonikoko and Min Yu on CPTAC), "neuroscience", "animal models", "mouse
+    # models", "immune responses", "drugs", "medications", "regulatory science".
+    - "artificial intelligence (ai)"
+    - "application of artificial"
+    - "reproducibility"
+    - "robustness"
+    - "food and drug administration"
+    - "united states food and drug administration"
+    - "regulation"
+    - "utility"
+    - "awareness"
+    - "engagement"
+    - "evaluate"
+    - "ability"
+    - "achieve"
+    - "monitor"
+    - "consultation"
+    - "communication"
+    - "data collection"
+    - "environmental factors"
+    - "high throughput screening"
+    - "outreach"
 
   # ── Research track-record signal (Theme 2, 2026-06-23) ────────────────────
   # Weight a match by the faculty member's external publication/grant footprint,
@@ -972,6 +1010,13 @@ matching:
       reason:  'institutional: IDeA-state institutions only (Maryland is not eligible)'
     - pattern: '^\s*single\s+source\b'
       reason:  'institutional: sole-source / restricted to existing awardee (also catches "Single Source Competition:" and similar variants)'
+    # 2026-12-14: block grants are formula awards to states, territories and
+    # tribes. The CDC "Preventive Health and Health Services Block Grant - 2027"
+    # (Grants.gov: "the 61 eligible applicants identified in the authorizing
+    # statute") reached 9 faculty on 12-12 and its 2026 edition was delivered on
+    # 05-31. Scanned against the 1,700 archived titles: 7 hits, all block grants.
+    - pattern: '\bblock grants?\b'
+      reason:  'institutional: block grant (formula award to states, territories and tribes)'
     - pattern: '\bSuRE\b|support for research excellence'
       reason:  'institutional: SuRE program (for emerging research institutions, not UMB)'
     - pattern: '\bNCORP\b(?:(?!academic).)*?\bcommunity sites?\b'

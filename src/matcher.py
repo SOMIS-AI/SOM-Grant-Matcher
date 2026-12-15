@@ -535,6 +535,11 @@ _AGENCY_BLOCK = {
     # Neither agency funds biomedical research.
     "bureau of human resources", "department of state",
     "food and nutrition service",
+    # 2026-12-14: another State Department bureau whose agency string does not
+    # say "Department of State". Its "FY 2027 Sports Visitor Program" (sports
+    # diplomacy exchanges) reached two faculty on 12-09 at 88% and 79% on
+    # "collegiate athletics, performance" and "consultation, impact, youth".
+    "educational and cultural affairs",
 }
 
 # Specific non-biomedical topic phrases that occasionally slip past the agency
@@ -2503,9 +2508,15 @@ def _attribute_rematch_rows(stored_by_key: dict, rematched_by_key: dict, covered
     # (title[:60], faculty name) -> gate, from the samples each gate recorded.
     # Samples are strings ("Name" or "Name (90%)") or {"faculty": ...} dicts;
     # the per-faculty cap records the dropped grants under the faculty instead.
+    # 2026-12-14: both sides of the key go through _tkey. The cap's entries used
+    # to be lowercased by _clean while the lookup used the title as stored, so
+    # the per-faculty cap was never named: the 12-08 weekly trimmed 38 rows with
+    # it and every one of them read "did not re-match today".
     gate_of: dict = {}
     def _clean(name):
         return re.sub(r"\s*\(\d+%\)\s*$", "", str(name or "")).strip().lower()
+    def _tkey(t):
+        return str(t or "")[:60].strip().lower()
     for gate in _REMATCH_GATE_KEYS:
         for entry in rd.get(gate) or []:
             if entry.get("report_only"):
@@ -2516,9 +2527,9 @@ def _attribute_rematch_rows(stored_by_key: dict, rematched_by_key: dict, covered
             if gate == "faculty_capped":
                 nm = _clean(entry.get("faculty"))
                 for dg in entry.get("dropped_grants") or []:
-                    gate_of.setdefault((_clean(dg)[:60], nm), gate)
+                    gate_of.setdefault((_tkey(_clean(dg)), nm), gate)
                 continue
-            t = (entry.get("grant_title") or "")[:60]
+            t = _tkey(entry.get("grant_title"))
             for s in entry.get("sample") or []:
                 nm = _clean(s.get("faculty") if isinstance(s, dict) else s)
                 gate_of.setdefault((t, nm), gate)
@@ -2545,7 +2556,7 @@ def _attribute_rematch_rows(stored_by_key: dict, rematched_by_key: dict, covered
             elif rr is None:
                 reason = "grant re-matched to nobody"
             else:
-                reason = gate_of.get((title[:60], name.lower()),
+                reason = gate_of.get((_tkey(title), name.lower()),
                                      "did not re-match today (below floor or re-scored; no gate sample)")
             dropped.append({
                 "grant": title[:70], "faculty": name,

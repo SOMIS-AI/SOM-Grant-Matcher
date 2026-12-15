@@ -69,6 +69,49 @@ comparable across those boundaries; ratios like `keep%` are.
 
 ## The log
 
+### 2026-12-14 — Eleventh context wave, ECA agency block, block grants ineligible, NNLM topicless, cap attribution
+**Status:** live
+**Commit:** `PENDING`
+**Change:** (1) 20 entries added to `matching.context_dependent_terms`: artificial
+intelligence (ai), application of artificial, reproducibility, robustness, food and drug
+administration, united states food and drug administration, regulation, utility, awareness,
+engagement, evaluate, ability, achieve, monitor, consultation, communication, data collection,
+environmental factors, high throughput screening, outreach (204 -> 224 entries).
+(2) `_AGENCY_BLOCK` gains "educational and cultural affairs". (3) `ineligible_grant_patterns`
+gains `\bblock grants?\b`. (4) `semantic_generic_guard.topicless_grant_patterns` gains
+"network of the national library of medicine". (5) `matcher._attribute_rematch_rows` builds
+and looks up its (title, faculty) key through one helper, so the per-faculty cap is named.
+**Why:** Review of the 12-08..12-12 dailies (414 rows, 31 matched grants) and the 12-08
+weekly. Spelling variants of a listed term slipped the context rule: "Artificial Intelligence
+(AI)" and "application of artificial" carried Vesselinov (64%), Doo and Mendoza (91%) onto the
+two Healthy Aging Interventions postings although "artificial intelligence" alone is
+filtered; Li Zhang reached 99% there on "aging, high throughput screening". An agency name
+worked as a keyword: Doo 99%, Avneesh Singh 99% and Travassos 85% on Tobacco Regulatory
+Science via "food and drug administration". The three Network of the National Library of
+Medicine postings reached 7 faculty on words like "awareness, opportunities" and "evaluate,
+serve". Replayed over the 854 keyword/both rows delivered since October the 20 entries remove
+about 27 rows, none a fit; "biomarkers" was left out again (still removes Owonikoko and Min
+Yu on CPTAC), as were neuroscience, animal/mouse models, immune responses, drugs,
+medications and regulatory science. The State Department's "FY 2027 Sports Visitor Program"
+(agency string "Bureau Of Educational and Cultural Affairs", not covered by "department of
+state") reached two faculty at 88% and 79%. The CDC Preventive Health and Health Services
+Block Grant reached 9 faculty; Grants.gov lists its applicants as the 61 named in statute
+(states, DC, territories, two tribes); the pattern hits 7 of 1,700 archived titles, all
+block grants. In the 12-08 weekly the re-match trimmed 38 rows with the per-faculty cap and
+none of the 51 dropped rows carried that reason, because the cap's key was lowercased and
+the lookup was not.
+**Expected effect:** keyword rows made only of these words stop reaching faculty; a row with
+one real topic word beside them still passes ("regulatory science" keeps Doo on the tobacco
+call at a lower score, "mixed methods, reproducibility" keeps Kaplan on the R34). ECA
+postings are skipped as irrelevant, block grants as ineligible. NNLM postings keep keyword
+rows only. Weekly `rows_dropped` shows `faculty_capped` where the cap was the reason; sibling
+announcements share their first 60 title characters, so a capped sibling can lend the label
+to a same-person row on its twin.
+**Outcome:** *(fill in after the 12-15 weekly and a week of dailies: rows_dropped should show
+faculty_capped and context_filtered for the Healthy Aging, Tobacco and NNLM rows above; no
+ECA or block-grant rows in the dailies)*
+**Verdict:** too early
+
 ### 2026-12-07 — Tenth context wave, U42 / resource-center demotion, first-word surname query
 **Status:** live
 **Commit:** `cbc0397`
@@ -96,10 +139,15 @@ rule drops a row only when ALL its matched keywords are context terms, so "drug 
 medication" and "biomarkers, translation" still pass); semantic-only rows on U42 and
 resource-center renewals are demoted x0.4 and fall under the floor, keyword rows untouched;
 Medina de Jesus gets his papers at the next scrape (~12-09).
-**Outcome:** *(fill in after the 12-09 scrape and a week of dailies: Medina de Jesus
-pubmed_status ok with evidence; context_filtered counts on the next broad NIH day; any
-U42 / resource-center posting should show only keyword rows)*
-**Verdict:** too early
+**Outcome:** 12-08 weekly (first re-match under the rule): stored 394 rows / 27 grants ->
+final 346 / 27. `rows_dropped` names 14 context_filtered rows, exactly the ones the wave was
+written for: Strickland and Venniro on the CPTAC Translational Centers, Yun Li and Hangnoh
+Lee ("aging, long-term"), Rose, Dooley x2, Tatsuoka, Bhat, Toapanta x2, Harrison and
+Shorofsky on ClinGen; Schmitz, Rus and Toapanta's third row also went (labelled "did not
+re-match", past the 40-name gate sample). No plausible row was lost. The Swine U42 went from
+12 rows to 1 (Avneesh Singh, the keyword row). The 12-09 scrape ran (11:00 -> 16:15 UTC, pool
+1318 -> 1321) but Medina de Jesus's pubmed_status has not been read from the dashboard yet.
+**Verdict:** worked (context terms, U42); surname query not yet verified
 
 ### 2026-11-30 — Grants.gov forecasts get their text; programs for emerging research institutions skipped; 15 verdicts imported
 **Status:** live
