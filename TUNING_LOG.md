@@ -71,7 +71,7 @@ comparable across those boundaries; ratios like `keep%` are.
 
 ### 2026-12-14 — Eleventh context wave, ECA agency block, block grants ineligible, NNLM topicless, cap attribution
 **Status:** live
-**Commit:** `PENDING`
+**Commit:** `99c0d43`
 **Change:** (1) 20 entries added to `matching.context_dependent_terms`: artificial
 intelligence (ai), application of artificial, reproducibility, robustness, food and drug
 administration, united states food and drug administration, regulation, utility, awareness,
